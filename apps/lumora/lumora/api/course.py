@@ -6,7 +6,7 @@ from lumora.services.course_service import (
 )
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_courses(page=1, page_size=20, search=None, category=None):
     return get_courses_service(
         page=page,
@@ -16,6 +16,6 @@ def get_courses(page=1, page_size=20, search=None, category=None):
     )
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def get_course_detail(slug):
     return get_course_detail_service(slug)
