@@ -15,33 +15,75 @@ def get_current_user():
     return user
 
 
+def get_user_roles(user=None):
+    """Return user roles using request-level caching."""
+
+    user = user or get_current_user()
+
+    if not hasattr(frappe.local, "lumora_role_cache"):
+        frappe.local.lumora_role_cache = {}
+
+    role_cache = frappe.local.lumora_role_cache
+
+    if user not in role_cache:
+        role_cache[user] = frappe.get_roles(user)
+
+    return role_cache[user]
+
+
+def get_current_user_roles():
+    """Return cached roles for the currently logged-in user."""
+
+    return get_user_roles()
+
+
 def require_role(role):
     """Ensure the current user has the required role."""
 
     user = get_current_user()
+    roles = get_user_roles(user)
 
-    has_required_role = frappe.db.exists(
-        "Has Role",
-        {
-            "parent": user,
-            "role": role
-        }
-    )
-
-    if not has_required_role:
+    if role not in roles:
         frappe.throw(
-            f"User {user} does not have the required role: {role}",
+            "You don't have permission to access this resource.",
             frappe.PermissionError
         )
 
     return True
+
+
+def require_any_role(required_roles):
+    """Ensure the current user has at least one required role."""
+
+    user = get_current_user()
+    roles = get_user_roles(user)
+
+    for role in required_roles:
+        if role in roles:
+            return True
+
+    frappe.throw(
+        "You don't have permission to access this resource.",
+        frappe.PermissionError
+    )
+
+
+def require_admin():
+    """Ensure the current user has administrator privileges."""
+
+    user = get_current_user()
+
+    if user == "Administrator":
+        return True
+
+    return require_role("System Manager")
+
 def verify_owner(doctype, name, owner_field="owner", user=None):
     """Ensure the user owns the specified document."""
 
     user = user or get_current_user()
 
-    # Admin can access any record
-    if "Admin" in frappe.get_roles(user):
+    if "Admin" in get_user_roles(user):
         return True
 
     owner = frappe.db.get_value(
@@ -52,8 +94,22 @@ def verify_owner(doctype, name, owner_field="owner", user=None):
 
     if owner != user:
         frappe.throw(
-            f"User {user} does not own this {doctype}: {name}",
+            "You don't have permission to access this resource.",
             frappe.PermissionError
         )
 
+    return True
+
+
+def verify_course_access(course, user=None):
+    """
+    Verify whether a user can access a course.
+
+    This is currently a contract stub for future course-level
+    permission handling.
+    """
+
+    user = user or get_current_user()
+
+    # Course-level permission logic will be implemented in Week 3.
     return True

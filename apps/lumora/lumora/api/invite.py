@@ -1,11 +1,11 @@
 import frappe
-from lumora.api.permissions import require_role
+from lumora.api.permissions import require_admin
 
 @frappe.whitelist()
 def invite_user(email, first_name, role):
     """Invite a Student or Mentor to LUMORA."""
     # Only administrators can invite users
-    require_role("System Manager") 
+    require_admin()
     # Validate supported roles
     if role not in ["Student", "Mentor"]:
         frappe.throw(

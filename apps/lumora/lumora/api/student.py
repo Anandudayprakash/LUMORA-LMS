@@ -16,7 +16,7 @@ def student_dashboard():
     Accessible only by users with the LMS Student role.
     """
 
-    require_role("LMS Student")
+    require_role("Student")
 
     user = get_current_user()
 

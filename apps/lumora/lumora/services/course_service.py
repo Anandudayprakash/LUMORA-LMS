@@ -1,5 +1,7 @@
 import frappe
 
+from lumora.api.permissions import get_current_user, get_user_roles
+
 
 def get_courses(page=1, page_size=20, search=None, category=None):
     page = int(page)
@@ -68,8 +70,8 @@ def get_course_detail(slug):
     if not course:
         frappe.throw("Course not found", frappe.DoesNotExistError)
 
-    current_user = frappe.session.user
-    is_admin = "System Manager" in frappe.get_roles(current_user)
+    current_user = get_current_user()
+    is_admin = "Admin" in get_user_roles(current_user)
 
     if course.status == "Draft" and course.owner != current_user and not is_admin:
         frappe.throw("Course not found", frappe.DoesNotExistError)
