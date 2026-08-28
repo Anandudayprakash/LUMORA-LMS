@@ -54,3 +54,10 @@ def require_admin():
     Ensures the logged-in user has the System Manager role.
     """
     return require_role("System Manager")
+
+
+def require_course_builder():
+    """
+    Allows course structure management for mentors and administrators.
+    """
+    return require_any_role(["Mentor", "System Manager"])
