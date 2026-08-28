@@ -1,8 +1,127 @@
+import re
+import unicodedata
+
 import frappe
 
 from lumora.api.permissions import get_current_user, get_user_roles
 
+def _validate_course_fields(title, description, category):
+    title = str(title or "").strip()
+    description = str(description or "").strip()
+    category = str(category or "").strip()
 
+    if not title:
+        frappe.throw("Course title is required", frappe.ValidationError)
+
+    if not description:
+        frappe.throw("Course description is required", frappe.ValidationError)
+
+    if not category:
+        frappe.throw("Course category is required", frappe.ValidationError)
+
+    return title, description, category
+
+def _generate_unique_slug(title, exclude_name=None):
+    normalized = unicodedata.normalize("NFKD", title)
+    normalized = normalized.encode("ascii", "ignore").decode("ascii")
+    base_slug = re.sub(r"[^a-zA-Z0-9]+", "-", normalized).strip("-").lower()
+
+    if not base_slug:
+        frappe.throw(
+            "Course title must contain valid characters",
+            frappe.ValidationError,
+        )
+
+    slug = base_slug
+    suffix = 1
+
+    while True:
+        filters = {"slug": slug}
+
+        if exclude_name:
+            filters["name"] = ["!=", exclude_name]
+
+        if not frappe.db.exists("Lumora Course", filters):
+            return slug
+
+        slug = f"{base_slug}-{suffix}"
+        suffix += 1
+
+def create_course(title, description, category, mentor=None):
+    title, description, category = _validate_course_fields(
+        title,
+        description,
+        category,
+    )
+
+    mentor = mentor or frappe.session.user
+
+    if not mentor or mentor == "Guest":
+        frappe.throw(
+            "Authenticated user is required to create a course",
+            frappe.PermissionError,
+        )
+
+    slug = _generate_unique_slug(title)
+
+    course = frappe.get_doc(
+        {
+            "doctype": "Lumora Course",
+            "title": title,
+            "description": description,
+            "category": category,
+            "slug": slug,
+            "status": "Draft",
+            "mentor": mentor,
+        }
+    )
+
+    course.insert(ignore_permissions=True)
+
+    return course
+
+
+def update_course(course_name, title, description, category, mentor=None):
+    title, description, category = _validate_course_fields(
+        title,
+        description,
+        category,
+    )
+
+    course = frappe.get_doc("Lumora Course", course_name)
+
+    if course.status == "Published":
+        frappe.throw(
+            "Published courses cannot be updated through the draft workflow",
+            frappe.ValidationError,
+        )
+
+    course.title = title
+    course.description = description
+    course.category = category
+    course.slug = _generate_unique_slug(title, exclude_name=course.name)
+
+    if mentor:
+        course.mentor = mentor
+
+    course.save(ignore_permissions=True)
+
+    return course
+
+
+def publish_course(course_name):
+    course = frappe.get_doc("Lumora Course", course_name)
+
+    if course.status == "Published":
+        frappe.throw(
+            "Course is already published",
+            frappe.ValidationError,
+        )
+
+    course.status = "Published"
+    course.save(ignore_permissions=True)
+
+    return course
 def get_courses(page=1, page_size=20, search=None, category=None):
     page = int(page)
     page_size = int(page_size)
