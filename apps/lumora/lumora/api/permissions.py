@@ -9,7 +9,7 @@ def get_current_user():
     if user == "Guest":
         frappe.throw(
             "Authentication required",
-            frappe.PermissionError
+            frappe.PermissionError,
         )
 
     return user
@@ -46,7 +46,7 @@ def require_role(role):
     if role not in roles:
         frappe.throw(
             "You don't have permission to access this resource.",
-            frappe.PermissionError
+            frappe.PermissionError,
         )
 
     return True
@@ -58,13 +58,12 @@ def require_any_role(required_roles):
     user = get_current_user()
     roles = get_user_roles(user)
 
-    for role in required_roles:
-        if role in roles:
-            return True
+    if any(role in roles for role in required_roles):
+        return True
 
     frappe.throw(
         "You don't have permission to access this resource.",
-        frappe.PermissionError
+        frappe.PermissionError,
     )
 
 
@@ -78,6 +77,15 @@ def require_admin():
 
     return require_role("System Manager")
 
+
+def require_course_builder():
+    """
+    Allows course structure management for mentors and administrators.
+    """
+
+    return require_any_role(["Mentor", "System Manager"])
+
+
 def verify_owner(doctype, name, owner_field="owner", user=None):
     """Ensure the user owns the specified document."""
 
@@ -89,13 +97,13 @@ def verify_owner(doctype, name, owner_field="owner", user=None):
     owner = frappe.db.get_value(
         doctype,
         name,
-        owner_field
+        owner_field,
     )
 
     if owner != user:
         frappe.throw(
             "You don't have permission to access this resource.",
-            frappe.PermissionError
+            frappe.PermissionError,
         )
 
     return True
