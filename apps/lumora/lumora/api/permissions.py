@@ -2,51 +2,75 @@ import frappe
 
 
 def get_current_user():
-    """
-    Returns the currently logged-in user.
-    """
-    return frappe.session.user
+    """Return the currently logged-in user."""
 
+    user = frappe.session.user
 
-def get_current_user_roles():
-    """
-    Returns all roles assigned to the current user.
-    """
-    return frappe.get_roles(get_current_user())
-
-
-def require_role(required_role):
-    """
-    Ensures the logged-in user has the required role.
-    Raises a PermissionError if the role is missing.
-    """
-    roles = get_current_user_roles()
-
-    if required_role not in roles:
-        frappe.local.response["code"] = "PERMISSION_DENIED"
+    if user == "Guest":
         frappe.throw(
-            f"You are not authorized. Required role: {required_role}",
-            frappe.PermissionError,
+            "Authentication required",
+            frappe.PermissionError
+        )
+
+    return user
+
+
+def require_role(role):
+    """Ensure the current user has the required role."""
+
+    user = get_current_user()
+
+    has_required_role = frappe.db.exists(
+        "Has Role",
+        {
+            "parent": user,
+            "role": role
+        }
+    )
+
+    if not has_required_role:
+        frappe.throw(
+            f"User {user} does not have the required role: {role}",
+            frappe.PermissionError
         )
 
     return True
 
-
 def require_any_role(required_roles):
-    """
-    Allows access if the user has at least one of the required roles.
-    """
-    roles = get_current_user_roles()
+    """Allow access if the current user has at least one required role."""
 
-    for role in required_roles:
-        if role in roles:
-            return True
+    roles = frappe.get_roles(get_current_user())
 
-    frappe.local.response["code"] = "PERMISSION_DENIED"
+    if any(role in roles for role in required_roles):
+        return True
+
     frappe.throw(
         "You don't have permission to access this resource.",
         frappe.PermissionError,
     )
+
+def verify_owner(doctype, name, owner_field="owner", user=None):
+    """Ensure the user owns the specified document."""
+
+    user = user or get_current_user()
+
+    # Admin can access any record
+    if "Admin" in frappe.get_roles(user):
+        return True
+
+    owner = frappe.db.get_value(
+        doctype,
+        name,
+        owner_field
+    )
+
+    if owner != user:
+        frappe.throw(
+            f"User {user} does not own this {doctype}: {name}",
+            frappe.PermissionError
+        )
+
+    return True
 
 
 def require_admin():

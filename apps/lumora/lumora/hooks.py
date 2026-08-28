@@ -54,6 +54,7 @@ required_apps = ["frappe"]
 # Testing
 # -------
 # before_tests = "lumora.tests.before_tests"
+
 fixtures = [
     {
         "dt": "Role",

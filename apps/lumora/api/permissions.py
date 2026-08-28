@@ -46,3 +46,8 @@ def require_any_role(required_roles):
         frappe.PermissionError
     )
 
+def require_admin():
+    """
+    Ensures the logged-in user has the System Manager role.
+    """
+    return require_role("System Manager")
