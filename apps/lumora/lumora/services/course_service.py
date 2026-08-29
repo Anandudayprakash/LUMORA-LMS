@@ -189,11 +189,16 @@ def get_course_detail(slug):
     if not course:
         frappe.throw("Course not found", frappe.DoesNotExistError)
 
-    current_user = get_current_user()
-    is_admin = "Admin" in get_user_roles(current_user)
+    current_user = frappe.session.user
 
-    if course.status == "Draft" and course.owner != current_user and not is_admin:
-        frappe.throw("Course not found", frappe.DoesNotExistError)
+    if current_user == "Guest":
+        if course.status != "Published":
+            frappe.throw("Course not found", frappe.DoesNotExistError)
+    else:
+        is_admin = "Admin" in get_user_roles(current_user)
+
+        if course.status == "Draft" and course.owner != current_user and not is_admin:
+            frappe.throw("Course not found", frappe.DoesNotExistError)
 
     chapters = frappe.get_all(
         "Lumora Chapter",

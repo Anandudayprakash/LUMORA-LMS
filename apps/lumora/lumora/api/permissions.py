@@ -46,6 +46,7 @@ def require_role(role):
     roles = get_user_roles(user)
 
     if role not in roles:
+        frappe.local.response["code"] = "PERMISSION_DENIED"
         frappe.throw(
             "You don't have permission to access this resource.",
             frappe.PermissionError,
