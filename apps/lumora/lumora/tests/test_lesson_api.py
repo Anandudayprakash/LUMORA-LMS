@@ -2,6 +2,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from lumora.api.lesson import get_lesson
+from lumora.services.file_service import save_private_file
 
 
 class TestLessonAPI(FrappeTestCase):
@@ -215,3 +216,20 @@ class TestLessonAPI(FrappeTestCase):
 
         with self.assertRaises(frappe.DoesNotExistError):
             get_lesson(self.lesson)
+
+    def test_lesson_attachment_is_saved_as_private_file(self):
+        self._enroll_student(self.student)
+
+        frappe.set_user(self.mentor)
+
+        result = save_private_file(
+            file_name="day19-test.txt",
+            content=b"Day 19 private lesson attachment",
+            attached_to_doctype="Lumora Lesson",
+            attached_to_name=self.lesson,
+        )
+
+        self.assertTrue(result["is_private"])
+        self.assertTrue(
+            result["file_url"].startswith("/private/files/")
+        )
