@@ -219,3 +219,30 @@ LessonSummary
 Status: Draft for frontend review.
 
 This contract reflects the current backend implementation and should be reviewed by the frontend team before Week 3 implementation begins.
+
+---
+
+# 5. Week 3 Service Query Reuse
+
+Course and course-builder services share a common child-record query pattern.
+
+The shared query helper is:
+
+`lumora.utils.queries.get_children`
+
+It is used for:
+
+- Course chapters
+- Course detail lesson summaries
+- Course-builder chapter listings
+- Course-builder lesson listings
+
+The helper accepts:
+
+- `doctype`
+- `parent_field`
+- `parent_value`
+- `fields`
+- `order_by`
+
+This is an internal service-layer refactor and does not change the existing Course API request or response contract.

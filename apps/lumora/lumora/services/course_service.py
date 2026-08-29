@@ -2,7 +2,7 @@ import re
 import unicodedata
 
 import frappe
-
+from lumora.utils.queries import get_children
 from lumora.api.permissions import get_current_user, get_user_roles
 
 def _validate_course_fields(title, description, category):
@@ -200,19 +200,21 @@ def get_course_detail(slug):
         if course.status == "Draft" and course.owner != current_user and not is_admin:
             frappe.throw("Course not found", frappe.DoesNotExistError)
 
-    chapters = frappe.get_all(
+    chapters = get_children(
         "Lumora Chapter",
-        filters={"course": course.name},
-        fields=["name", "title", "idx"],
-        order_by="idx asc",
+        "course",
+        course.name,
+        ["name", "title", "idx"],
+        "idx asc",
     )
 
     for chapter in chapters:
-        chapter["lessons"] = frappe.get_all(
+        chapter["lessons"] = get_children(
             "Lumora Lesson",
-            filters={"chapter": chapter.name},
-            fields=["name", "title", "idx"],
-            order_by="idx asc",
+            "chapter",
+            chapter.name,
+            ["name", "title", "idx"],
+            "idx asc",
         )
 
     course.pop("owner", None)

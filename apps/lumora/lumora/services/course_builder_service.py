@@ -1,6 +1,7 @@
 import frappe
 
 from lumora.api.permissions import require_course_builder
+from lumora.utils.queries import get_children
 
 
 def _get_course(course_name):
@@ -191,11 +192,12 @@ def list_chapters(course):
     course_doc = _get_course(course)
     _require_course_access(course_doc)
 
-    return frappe.get_all(
+    return get_children(
         "Lumora Chapter",
-        filters={"course": course},
-        fields=["name", "course", "title", "idx"],
-        order_by="idx asc",
+        "course",
+        course,
+        ["name", "course", "title", "idx"],
+        "idx asc",
     )
 
 
@@ -289,13 +291,13 @@ def list_lessons(chapter):
     chapter_doc = _get_chapter(chapter)
     _require_chapter_access(chapter_doc)
 
-    return frappe.get_all(
+    return get_children(
         "Lumora Lesson",
-        filters={"chapter": chapter},
-        fields=["name", "chapter", "title", "content", "video_url", "idx"],
-        order_by="idx asc",
+        "chapter",
+        chapter,
+        ["name", "chapter", "title", "content", "video_url", "idx"],
+        "idx asc",
     )
-
 
 def _reorder_items(doctype, parent_field, parent_value, item_name, new_idx):
     new_idx = _validate_idx(new_idx)
