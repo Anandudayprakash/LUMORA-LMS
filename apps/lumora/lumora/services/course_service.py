@@ -2,9 +2,11 @@ import re
 import unicodedata
 
 import frappe
+
 from lumora.api.permissions import get_current_user, get_user_roles
 from lumora.exceptions import ValidationException
-from lumora.utils.queries import get_children
+from lumora.utils.queries import get_children, paginate_query
+
 
 def _validate_course_fields(title, description, category):
     title = str(title or "").strip()
@@ -21,6 +23,7 @@ def _validate_course_fields(title, description, category):
         frappe.throw("Course category is required", frappe.ValidationError)
 
     return title, description, category
+
 
 def _generate_unique_slug(title, exclude_name=None):
     normalized = unicodedata.normalize("NFKD", title)
@@ -47,6 +50,7 @@ def _generate_unique_slug(title, exclude_name=None):
 
         slug = f"{base_slug}-{suffix}"
         suffix += 1
+
 
 def create_course(title, description, category, mentor=None):
     title, description, category = _validate_course_fields(
@@ -144,16 +148,9 @@ def publish_course(course_name):
     course.save(ignore_permissions=True)
 
     return course
+
+
 def get_courses(page=1, page_size=20, search=None, category=None):
-    page = int(page)
-    page_size = int(page_size)
-
-    if page < 1:
-        frappe.throw("Page must be at least 1", frappe.ValidationError)
-
-    if page_size < 1:
-        frappe.throw("Page size must be at least 1", frappe.ValidationError)
-
     filters = {"status": "Published"}
 
     if category:
@@ -164,9 +161,7 @@ def get_courses(page=1, page_size=20, search=None, category=None):
         if search:
             filters["title"] = ["like", f"%{search}%"]
 
-    total = frappe.db.count("Lumora Course", filters=filters)
-
-    courses = frappe.get_all(
+    result = paginate_query(
         "Lumora Course",
         filters=filters,
         fields=[
@@ -180,13 +175,15 @@ def get_courses(page=1, page_size=20, search=None, category=None):
             "thumbnail",
         ],
         order_by="modified desc",
-        start=(page - 1) * page_size,
-        page_length=page_size,
+        page=page,
+        page_size=page_size,
     )
 
     return {
-        "courses": courses,
-        "total": total,
+        "courses": result["records"],
+        "total": result["total"],
+        "page": result["page"],
+        "page_size": result["page_size"],
     }
 
 
@@ -219,7 +216,11 @@ def get_course_detail(slug):
     else:
         is_admin = "Admin" in get_user_roles(current_user)
 
-        if course.status == "Draft" and course.owner != current_user and not is_admin:
+        if (
+            course.status == "Draft"
+            and course.owner != current_user
+            and not is_admin
+        ):
             frappe.throw("Course not found", frappe.DoesNotExistError)
 
     chapters = get_children(

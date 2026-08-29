@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from lumora.utils.queries import get_children
+from lumora.utils.queries import get_children, paginate_query
 
 
 class TestQueryHelpers(FrappeTestCase):
@@ -129,3 +129,40 @@ class TestQueryHelpers(FrappeTestCase):
                 "Day 17 Query Chapter Two",
             ],
         )
+    def test_paginate_query_returns_consistent_metadata(self):
+        result = paginate_query(
+            "Lumora Chapter",
+            filters={"course": self.course},
+            fields=["name", "course", "title", "idx"],
+            order_by="idx asc",
+            page=1,
+            page_size=1,
+        )
+
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(result["page"], 1)
+        self.assertEqual(result["page_size"], 1)
+        self.assertEqual(len(result["records"]), 1)
+        self.assertEqual(result["records"][0]["name"], self.chapter_one)
+
+    def test_paginate_query_rejects_invalid_pagination(self):
+        with self.assertRaises(frappe.ValidationError):
+            paginate_query(
+                "Lumora Chapter",
+                page=0,
+                page_size=10,
+            )
+
+        with self.assertRaises(frappe.ValidationError):
+            paginate_query(
+                "Lumora Chapter",
+                page=1,
+                page_size=0,
+            )
+
+        with self.assertRaises(frappe.ValidationError):
+            paginate_query(
+                "Lumora Chapter",
+                page="invalid",
+                page_size=10,
+            )

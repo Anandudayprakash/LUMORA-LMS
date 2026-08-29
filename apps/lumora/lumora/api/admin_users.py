@@ -1,6 +1,7 @@
 import frappe
 
 from lumora.api.permissions import require_role
+from lumora.utils.queries import paginate_query
 
 
 @frappe.whitelist()
@@ -12,22 +13,24 @@ def list_users(page=1, page_size=20, role=None, enabled=None):
 
     require_role("System Manager")
 
-    try:
-        page = int(page)
-        page_size = int(page_size)
-    except (TypeError, ValueError):
-        frappe.throw(
-            "page and page_size must be valid numbers",
-            frappe.ValidationError
-        )
-
-    page = max(page, 1)
-    page_size = max(1, min(page_size, 100))
-
     filters = {}
 
     if enabled is not None:
-        filters["enabled"] = int(enabled)
+        try:
+            enabled = int(enabled)
+        except (TypeError, ValueError):
+            frappe.throw(
+                "enabled must be 0 or 1",
+                frappe.ValidationError
+            )
+
+        if enabled not in (0, 1):
+            frappe.throw(
+                "enabled must be 0 or 1",
+                frappe.ValidationError
+            )
+
+        filters["enabled"] = enabled
 
     if role:
         user_names = frappe.get_all(
@@ -40,17 +43,13 @@ def list_users(page=1, page_size=20, role=None, enabled=None):
             return {
                 "users": [],
                 "total": 0,
-                "page": page,
-                "page_size": page_size
+                "page": int(page),
+                "page_size": int(page_size)
             }
 
         filters["name"] = ["in", user_names]
 
-    total = frappe.db.count("User", filters=filters)
-
-    start = (page - 1) * page_size
-
-    users = frappe.get_all(
+    result = paginate_query(
         "User",
         filters=filters,
         fields=[
@@ -59,15 +58,15 @@ def list_users(page=1, page_size=20, role=None, enabled=None):
             "email",
             "enabled"
         ],
-        limit_start=start,
-        limit_page_length=page_size
+        page=page,
+        page_size=page_size
     )
 
     return {
-        "users": users,
-        "total": total,
-        "page": page,
-        "page_size": page_size
+        "users": result["records"],
+        "total": result["total"],
+        "page": result["page"],
+        "page_size": result["page_size"]
     }
 
 
@@ -84,7 +83,7 @@ def set_user_role(user, role):
         frappe.throw(
             "User not found",
             frappe.DoesNotExistError
-        )     
+        )
 
     allowed_roles = ["LMS Student", "System Manager"]
 
