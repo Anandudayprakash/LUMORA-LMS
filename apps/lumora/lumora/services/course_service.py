@@ -2,8 +2,9 @@ import re
 import unicodedata
 
 import frappe
-from lumora.utils.queries import get_children
 from lumora.api.permissions import get_current_user, get_user_roles
+from lumora.exceptions import ValidationException
+from lumora.utils.queries import get_children
 
 def _validate_course_fields(title, description, category):
     title = str(title or "").strip()
@@ -116,6 +117,27 @@ def publish_course(course_name):
         frappe.throw(
             "Course is already published",
             frappe.ValidationError,
+        )
+
+    chapters = frappe.get_all(
+        "Lumora Chapter",
+        filters={"course": course.name},
+        pluck="name",
+    )
+
+    if not chapters:
+        raise ValidationException(
+            "Course must contain at least one chapter before publishing."
+        )
+
+    lesson_count = frappe.db.count(
+        "Lumora Lesson",
+        {"chapter": ["in", chapters]},
+    )
+
+    if lesson_count < 1:
+        raise ValidationException(
+            "Course must contain at least one lesson before publishing."
         )
 
     course.status = "Published"

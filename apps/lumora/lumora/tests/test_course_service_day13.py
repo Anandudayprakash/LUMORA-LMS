@@ -105,11 +105,47 @@ class TestCourseServiceDay13(FrappeTestCase):
             category="Backend",
         )
 
+        chapter = None
+        lesson = None
+
         try:
+            chapter = frappe.get_doc(
+                {
+                    "doctype": "Lumora Chapter",
+                    "course": course.name,
+                    "title": "Day 13 Publish Chapter",
+                    "idx": 1,
+                }
+            ).insert(ignore_permissions=True)
+
+            lesson = frappe.get_doc(
+                {
+                    "doctype": "Lumora Lesson",
+                    "chapter": chapter.name,
+                    "title": "Day 13 Publish Lesson",
+                    "content": "Publish test lesson.",
+                    "idx": 1,
+                }
+            ).insert(ignore_permissions=True)
+
             self.assertEqual(course.status, "Draft")
 
             published = publish_course(course.name)
 
             self.assertEqual(published.status, "Published")
         finally:
+            if lesson and frappe.db.exists("Lumora Lesson", lesson.name):
+                frappe.delete_doc(
+                    "Lumora Lesson",
+                    lesson.name,
+                    ignore_permissions=True,
+                )
+
+            if chapter and frappe.db.exists("Lumora Chapter", chapter.name):
+                frappe.delete_doc(
+                    "Lumora Chapter",
+                    chapter.name,
+                    ignore_permissions=True,
+                )
+
             self._delete_course(course.name)
