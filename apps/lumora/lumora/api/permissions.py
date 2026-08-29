@@ -1,5 +1,7 @@
 import frappe
 
+from lumora.exceptions import PermissionException
+
 
 def get_current_user():
     """Return the currently logged-in user."""
@@ -109,15 +111,47 @@ def verify_owner(doctype, name, owner_field="owner", user=None):
     return True
 
 
-def verify_course_access(course, user=None):
+def is_enrolled(user, course_name):
+    """Return True when the user has an active enrollment."""
+
+    return frappe.db.exists(
+        "Lumora Enrollment",
+        {
+            "student": user,
+            "course": course_name,
+            "status": "Active",
+        },
+    )
+
+
+def verify_course_access(course_name, user=None):
     """
     Verify whether a user can access a course.
 
-    This is currently a contract stub for future course-level
-    permission handling.
+    Access is allowed when the user is:
+    - an Admin
+    - the course mentor
+    - enrolled in a published course
     """
 
     user = user or get_current_user()
 
-    # Course-level permission logic will be implemented in Week 3.
-    return True
+    roles = get_user_roles(user)
+
+    # Admin can access every course.
+    if "Admin" in roles:
+        return True
+
+    course = frappe.get_doc("Lumora Course", course_name)
+
+    # Course mentor can access their own course.
+    if course.mentor == user:
+        return True
+
+    # Enrolled students can access published courses.
+    if course.status == "Published" and is_enrolled(user, course_name):
+        return True
+
+    raise PermissionException(
+        "You don't have permission to access this course."
+    )
